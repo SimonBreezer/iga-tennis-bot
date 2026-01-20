@@ -12,14 +12,14 @@ import urllib.parse  # For URL encoding
 DESIRED_TIME = "15:00"  # Primary time slot text (e.g., "20:30")
 FALLBACK_TIMES = ["15:00", "14:00", "16:00"]  # Priority order: try 1st, then 2nd...
 PRIORITY_COURTS = ["Intérieur 9", "Intérieur 10", "Intérieur 11", "Intérieur 7", "Intérieur 5", "Intérieur 8", "Intérieur 2", "Intérieur 6", "Intérieur 3", "Intérieur 4", "Intérieur 12"]
-MEMBER_NAME = "Xavier Brisebois"  # Exact from your dropdown
+MEMBER_NAME = "Breeze"  # Exact from your dropdown
 HEADLESS = False  # WARNING: Must be False to allow manual payment
 DAYS_IN_ADVANCE = 2  # Set to 3 for production (2 for testing)
 
 # Optional: Set these to automate second player (leave empty "" to skip and do manual)
-SECOND_PLAYER_FIRST = "Anthony"  # e.g., "John"
-SECOND_PLAYER_LAST = "Nguyen"   # e.g., "Doe"
-SECOND_PLAYER_EMAIL = "anthonyhuy77@gmail.com"  # e.g., "john@example.com"
+SECOND_PLAYER_FIRST = "Dragon"  # e.g., "John"
+SECOND_PLAYER_LAST = "Master"   # e.g., "Doe"
+SECOND_PLAYER_EMAIL = "dragonmaster@gmail.com"  # e.g., "john@example.com"
 # ─────────────────────────────────
 
 def main():
