@@ -36,7 +36,6 @@ python iga_bot.py
 ## Notes
 
 - Session cookies are stored locally in `iga_cookies.json` (excluded from git)
-- Set `HEADLESS = True` for production (hidden browser)
 - Change `days=2` to `days=3` in code for production booking window
 
 ## License
