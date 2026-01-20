@@ -1,6 +1,6 @@
 # IGA Tennis Bot
 
-Automates booking indoor tennis courts at Stade IGA (Montreal) through the Activity Messenger platform using Playwright browser automation.
+Automates booking indoor tennis courts using Playwright browser automation.
 
 ## Features
 
