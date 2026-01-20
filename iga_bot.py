@@ -9,10 +9,12 @@ import os
 import urllib.parse  # For URL encoding
 
 # ──────── CUSTOMIZE THESE ────────
-DESIRED_TIME = "15:00"  # Exact time slot text (e.g., "20:30")
-PRIORITY_COURTS = ["Intérieur 9", "Intérieur 10", "Intérieur 11", "Intérieur 7", "Intérieur 5", "Intérieur 8", "Intérieur 2", "Intérieur 6", "Intérieur 3", "Intérieur 4", "Intérieur 12"]  # Your order
-MEMBER_NAME = "Simon Brisebois"  # Exact from your dropdown
-HEADLESS = False  # False = see browser (for testing), True = hidden
+DESIRED_TIME = "15:00"  # Primary time slot text (e.g., "20:30")
+FALLBACK_TIMES = ["15:00", "14:00", "16:00"]  # Priority order: try 1st, then 2nd...
+PRIORITY_COURTS = ["Intérieur 9", "Intérieur 10", "Intérieur 11", "Intérieur 7", "Intérieur 5", "Intérieur 8", "Intérieur 2", "Intérieur 6", "Intérieur 3", "Intérieur 4", "Intérieur 12"]
+MEMBER_NAME = "Xavier Brisebois"  # Exact from your dropdown
+HEADLESS = False  # WARNING: Must be False to allow manual payment
+DAYS_IN_ADVANCE = 2  # Set to 3 for production (2 for testing)
 
 # Optional: Set these to automate second player (leave empty "" to skip and do manual)
 SECOND_PLAYER_FIRST = "Anthony"  # e.g., "John"
@@ -23,13 +25,13 @@ SECOND_PLAYER_EMAIL = "anthonyhuy77@gmail.com"  # e.g., "john@example.com"
 def main():
     # Calculate dates
     today = datetime.date.today()
-    target_date = today + datetime.timedelta(days=2)
+    target_date = today + datetime.timedelta(days=DAYS_IN_ADVANCE)
     today_str = today.strftime("%Y-%m-%d")
     target_date_str = target_date.strftime("%Y-%m-%d")
-
-    # Encode book_at for href (e.g., "2025-12-16T22:00:00-0500" with %3A for :)
-    target_time_encoded = urllib.parse.quote(f"{DESIRED_TIME}:00-0500")
-    target_book_at = f"{target_date_str}T{target_time_encoded}"
+    
+    # Validation
+    if HEADLESS:
+        raise ValueError("CRITICAL: HEADLESS must be False to allow manual payment at the end.")
 
     # Base URL from your info
     base_url = f"https://activitymessenger.com/org/2904/package/1150?d={today_str}&v=4d&p=availability"
@@ -66,15 +68,31 @@ def main():
 
         print("20:30! Looking for timeslot...")
 
-        # Refresh if needed, then wait for exact timeslot (using your href pattern)
         page.reload()
-        try:
-            timeslot_locator = page.locator(f'a[href*="book_at={target_book_at}"]')
-            timeslot_locator.wait_for(state="visible", timeout=5000)
-            timeslot_locator.click()
-            print(f"Clicked timeslot {DESIRED_TIME} for {target_date_str}")
-        except TimeoutError:
-            print("Timeslot not found! Check if date/time is available or adjust selector.")
+        found_timeslot = False
+        
+        # H4: Fallback Timeslots Loop
+        for time_opt in FALLBACK_TIMES:
+            print(f"Checking availability for {time_opt}...")
+            # Encode book_at for href with dynamic time
+            target_time_encoded = urllib.parse.quote(f"{time_opt}:00-0500")
+            target_book_at = f"{target_date_str}T{target_time_encoded}"
+            
+            try:
+                timeslot_locator = page.locator(f'a[href*="book_at={target_book_at}"]')
+                # Shorter timeout for fallbacks to move fast
+                timeslot_locator.wait_for(state="visible", timeout=2000)
+                timeslot_locator.click()
+                print(f"Clicked timeslot {time_opt} for {target_date_str}")
+                found_timeslot = True
+                break
+            except TimeoutError:
+                print(f"Timeslot {time_opt} not available or taken.")
+        
+        if not found_timeslot:
+            print("❌ FATAL: No timeslots found from fallback list! Browser stays open.")
+            page.wait_for_timeout(600000) # Keep open for manual
+            return
 
         # Wait for new view to fully load after timeslot click
         page.wait_for_load_state("networkidle")
@@ -106,13 +124,21 @@ def main():
             reserver = page.get_by_role("button", name="Réserver")
             reserver.click(timeout=5000)
 
-            # Check for success: Wait for "Choisir un joueur" (next view)
+            # H5: Robust Reservation Fallback
+            # Wait for either success (next page text) OR failure (error text or timeout)
             try:
+                # We need to know if we moved to next page ("Choisir un joueur")
+                # OR if we got an error on current page ("Plus disponible")
+                # Fastest way is to race, but simple serial check works if "success" is prioritized
                 page.wait_for_selector('text="Choisir un joueur"', timeout=5000)
                 print(f"SUCCESS! Court {court} reserved. Now at second player page.")
                 break
             except TimeoutError:
-                print(f"Error (likely taken)—trying next court...")
+                print(f"⚠️ Warning: 'Choisir un joueur' did not appear for {court}.")
+                # Check for specific error messages here if known, e.g.:
+                # if page.is_visible("text=Plus disponible"): ...
+                print("Assume court was taken/error. Retrying next court...")
+                continue
 
         else:
             print("All courts tried—none available :(")
